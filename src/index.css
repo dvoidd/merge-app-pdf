@@ -549,12 +549,29 @@ select:focus-visible,
 }
 
 @media (max-width: 640px) {
+  .site-header {
+    position: relative;
+  }
+
   .app-container {
     padding: 1.25rem 1rem;
   }
 
   .header-inner {
     padding: 0.75rem 1rem;
+  }
+
+  .nav-pills {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.2rem;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .nav-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .glass-panel {

@@ -20,7 +20,17 @@ export const mergePDFs = async (files: File[]): Promise<Uint8Array> => {
   return await mergedPdf.save();
 };
 
-export const imagesToPDF = async (files: File[]): Promise<Uint8Array> => {
+export interface ImagesToPDFOptions {
+  fitA4?: boolean;
+}
+
+const A4_PT_WIDTH = 595.28;
+const A4_PT_HEIGHT = 841.89;
+
+export const imagesToPDF = async (
+  files: File[],
+  options: ImagesToPDFOptions = {}
+): Promise<Uint8Array> => {
   const pdfDoc = await PDFDocument.create();
 
   for (const file of files) {
@@ -36,14 +46,26 @@ export const imagesToPDF = async (files: File[]): Promise<Uint8Array> => {
     }
 
     const { width, height } = image.scale(1);
-    const page = pdfDoc.addPage([width, height]);
-
-    page.drawImage(image, {
-      x: 0,
-      y: 0,
-      width,
-      height,
-    });
+    if (options.fitA4) {
+      const page = pdfDoc.addPage([A4_PT_WIDTH, A4_PT_HEIGHT]);
+      const scale = Math.min(A4_PT_WIDTH / width, A4_PT_HEIGHT / height);
+      const drawW = width * scale;
+      const drawH = height * scale;
+      page.drawImage(image, {
+        x: (A4_PT_WIDTH - drawW) / 2,
+        y: (A4_PT_HEIGHT - drawH) / 2,
+        width: drawW,
+        height: drawH,
+      });
+    } else {
+      const page = pdfDoc.addPage([width, height]);
+      page.drawImage(image, {
+        x: 0,
+        y: 0,
+        width,
+        height,
+      });
+    }
   }
 
   return await pdfDoc.save();

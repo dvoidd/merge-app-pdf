@@ -6,13 +6,15 @@ interface FileDropzoneProps {
   accept?: string;
   multiple?: boolean;
   label?: string;
+  hint?: string;
 }
 
-const FileDropzone: React.FC<FileDropzoneProps> = ({ 
-  onFilesSelected, 
-  accept, 
+const FileDropzone: React.FC<FileDropzoneProps> = ({
+  onFilesSelected,
+  accept,
   multiple = true,
-  label = "Drag & drop files here, or click to select"
+  label = 'Drag & drop files here, or click to select',
+  hint,
 }) => {
   const [isDragActive, setIsDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -30,43 +32,49 @@ const FileDropzone: React.FC<FileDropzoneProps> = ({
     e.preventDefault();
     setIsDragActive(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleFiles(Array.from(e.dataTransfer.files));
+      onFilesSelected(Array.from(e.dataTransfer.files));
     }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      handleFiles(Array.from(e.target.files));
+      onFilesSelected(Array.from(e.target.files));
     }
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
 
-  const handleFiles = (files: File[]) => {
-    // Basic filter by accept if needed, but standard input handles it on click.
-    // We pass them to parent
-    onFilesSelected(files);
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInputRef.current?.click();
+    }
   };
 
   return (
-    <div 
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={label}
       className={`dropzone ${isDragActive ? 'active' : ''}`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onClick={() => fileInputRef.current?.click()}
+      onKeyDown={handleKeyDown}
     >
-      <UploadCloud size={48} className="dropzone-icon" />
-      <p style={{ fontSize: '1.1rem', color: 'var(--text-secondary)' }}>{label}</p>
-      
-      <input 
-        type="file" 
-        ref={fileInputRef} 
-        onChange={handleChange} 
-        accept={accept} 
-        multiple={multiple} 
-        style={{ display: 'none' }} 
+      <UploadCloud size={44} className="dropzone-icon" />
+      <p style={{ fontSize: '1.05rem', fontWeight: 500, color: 'var(--text-primary)' }}>{label}</p>
+      {hint && <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{hint}</p>}
+
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleChange}
+        accept={accept}
+        multiple={multiple}
+        style={{ display: 'none' }}
       />
     </div>
   );

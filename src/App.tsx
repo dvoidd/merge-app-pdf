@@ -5,8 +5,9 @@ import MergePDF from './pages/MergePDF';
 import ImageToPDF from './pages/ImageToPDF';
 import PDFToImage from './pages/PDFToImage';
 import CameraToPDF from './pages/CameraToPDF';
+import ReorderReplacePDF from './pages/ReorderReplacePDF';
 
-export type Page = 'home' | 'merge' | 'image-to-pdf' | 'pdf-to-image' | 'camera-to-pdf';
+export type Page = 'home' | 'merge' | 'reorder-pdf' | 'image-to-pdf' | 'pdf-to-image' | 'camera-to-pdf';
 
 function App() {
   const [currentPage, setCurrentPage] = useState<Page>('home');
@@ -17,6 +18,8 @@ function App() {
         return <Home onNavigate={setCurrentPage} />;
       case 'merge':
         return <MergePDF onNavigate={setCurrentPage} />;
+      case 'reorder-pdf':
+        return <ReorderReplacePDF onNavigate={setCurrentPage} />;
       case 'image-to-pdf':
         return <ImageToPDF onNavigate={setCurrentPage} />;
       case 'pdf-to-image':

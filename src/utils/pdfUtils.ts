@@ -26,8 +26,7 @@ export const imagesToPDF = async (files: File[]): Promise<Uint8Array> => {
   for (const file of files) {
     const imageBytes = await file.arrayBuffer();
     let image;
-    
-    // Check type and embed accordingly
+
     if (file.type === 'image/jpeg' || file.type === 'image/jpg') {
       image = await pdfDoc.embedJpg(imageBytes);
     } else if (file.type === 'image/png') {
@@ -38,7 +37,7 @@ export const imagesToPDF = async (files: File[]): Promise<Uint8Array> => {
 
     const { width, height } = image.scale(1);
     const page = pdfDoc.addPage([width, height]);
-    
+
     page.drawImage(image, {
       x: 0,
       y: 0,
@@ -58,50 +57,101 @@ export interface PDFImageExtract {
 
 export const extractImagesFromPDF = async (file: File): Promise<PDFImageExtract[]> => {
   const arrayBuffer = await file.arrayBuffer();
-  
-  // Load PDF document using pdf.js
+
   const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
   const pdf = await loadingTask.promise;
   const numPages = pdf.numPages;
-  
+
   const extractedImages: PDFImageExtract[] = [];
-  
-  // Render each page to a canvas and convert to blob
+
   for (let i = 1; i <= numPages; i++) {
     const page = await pdf.getPage(i);
-    const viewport = page.getViewport({ scale: 2.0 }); // Higher scale for better quality
-    
+    const viewport = page.getViewport({ scale: 2.0 });
+
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
-    
     if (!context) continue;
-    
+
     canvas.height = viewport.height;
     canvas.width = viewport.width;
-    
-    const renderContext = {
+
+    await page.render({
       canvasContext: context,
-      viewport: viewport,
-    } as any;
-    
-    await page.render(renderContext).promise;
-    
-    // Convert canvas to blob
+      viewport,
+    } as Parameters<typeof page.render>[0]).promise;
+
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((b) => {
         if (b) resolve(b);
         else reject(new Error('Canvas to Blob failed'));
       }, 'image/png');
     });
-    
-    const dataUrl = canvas.toDataURL('image/png');
-    
+
     extractedImages.push({
       pageNumber: i,
       blob,
-      dataUrl
+      dataUrl: canvas.toDataURL('image/png'),
     });
   }
-  
+
   return extractedImages;
+};
+
+export interface RenderedPageThumb {
+  pageIndex: number;
+  thumbnailUrl: string;
+}
+
+/** Render lightweight page thumbnails from raw PDF bytes for drag-and-drop page organizing. */
+export const renderPdfThumbnails = async (pdfBytes: Uint8Array): Promise<RenderedPageThumb[]> => {
+  const copy = pdfBytes.slice();
+  const loadingTask = pdfjsLib.getDocument({ data: copy });
+  const pdf = await loadingTask.promise;
+  const thumbs: RenderedPageThumb[] = [];
+
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale: 0.65 });
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) continue;
+
+    canvas.height = viewport.height;
+    canvas.width = viewport.width;
+
+    await page.render({
+      canvasContext: context,
+      viewport,
+    } as Parameters<typeof page.render>[0]).promise;
+
+    thumbs.push({
+      pageIndex: i - 1,
+      thumbnailUrl: canvas.toDataURL('image/jpeg', 0.85),
+    });
+  }
+
+  return thumbs;
+};
+
+export interface PageSourceRef {
+  sourceBytes: Uint8Array;
+  sourcePageIndex: number;
+}
+
+/** Assemble a new PDF document from an ordered list of source PDF pages. */
+export const buildPdfFromPages = async (pages: PageSourceRef[]): Promise<Uint8Array> => {
+  const outPdf = await PDFDocument.create();
+  const loadedDocs = new Map<Uint8Array, PDFDocument>();
+
+  for (const item of pages) {
+    let srcDoc = loadedDocs.get(item.sourceBytes);
+    if (!srcDoc) {
+      srcDoc = await PDFDocument.load(item.sourceBytes);
+      loadedDocs.set(item.sourceBytes, srcDoc);
+    }
+    const [copied] = await outPdf.copyPages(srcDoc, [item.sourcePageIndex]);
+    outPdf.addPage(copied);
+  }
+
+  return await outPdf.save();
 };
